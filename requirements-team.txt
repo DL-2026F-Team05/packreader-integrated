@@ -1,0 +1,14 @@
+# 팀 모듈 전체로 돌릴 때 (PACK_OCR=ai1 PACK_PREPROCESS=ai2). requirements.txt 를 먼저 설치한 뒤 설치한다.
+#   pip install -r requirements.txt -r requirements-team.txt
+#
+# AI 1(이도현) OCR: PaddleOCR PP-OCRv5. AI 1 레포(modules/food-package-ocr/ocr/ocr_engine.py)와 같은 버전으로 맞췄다.
+# CPU 용이다. 코랩 T4 GPU 로 쓰려면 paddlepaddle 대신 paddlepaddle-gpu 를 공식 안내대로 설치한다 (docs/colab_guide.md).
+# 처음 실행할 때 검출·인식 모델(약 20MB)을 내려받는다 (~/.paddlex/official_models).
+paddlepaddle==3.2.0
+paddleocr==3.7.0
+#
+# AI 2(배창현) 전처리: opencv-python-headless, numpy (requirements.txt 에 있음)
+# AI 3(이서영) 정보 추출: pydantic (requirements.txt 에 있음)
+#
+# 참고: paddleocr 가 opencv-contrib-python 을 같이 설치해서 OpenCV 가 두 벌이 된다. 둘 다 cv2 를 쓰고
+# 팀 코드가 쓰는 기능은 둘 다 갖고 있어서 그대로 써도 된다 (통합 테스트에서 확인).
