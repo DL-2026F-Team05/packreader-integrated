@@ -249,7 +249,7 @@
       "type": "object"
     },
     "Quality": {
-      "description": "사진 품질. 담당: 배창현 (preprocess.quality)",
+      "description": "사진 품질. 담당: 배창현 (preprocess.quality 기준선, preprocess.ai2 = 배창현 전처리 모듈)",
       "properties": {
         "sharpness": {
           "anyOf": [
@@ -308,6 +308,61 @@
           "description": "다시 찍기를 권할지",
           "title": "Retake",
           "type": "boolean"
+        },
+        "retake_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "다시 찍기 이유: too_dark, blurry, too_far, low_confidence",
+          "title": "Retake Reason"
+        },
+        "advice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "AI 2 가 정한 재촬영 안내 원문 (안내 문장은 speech.compose 가 해요체로 만든다)",
+          "title": "Advice"
+        },
+        "raw_issues": {
+          "description": "AI 2 진단 원본: dark, too_dark, blurry, noisy, too_far, skewed",
+          "items": {
+            "type": "string"
+          },
+          "title": "Raw Issues",
+          "type": "array"
+        },
+        "metrics": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "AI 2 측정값 원본 (밝기 0~1, 선명도 지수, 노이즈, 글자 높이 등)",
+          "title": "Metrics",
+          "type": "object"
+        },
+        "ocr_confidence": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "OCR 확신도 (글자 줄 신뢰도 평균). AI 2 가 방향 확인·재촬영 판단에 쓴다",
+          "title": "Ocr Confidence"
         }
       },
       "title": "Quality",
@@ -380,7 +435,7 @@
           "type": "string"
         },
         "reasons": {
-          "description": "allergen_contains, expired, allergen_may, expiry_soon, expiry_unknown, expiry_elsewhere",
+          "description": "allergen_contains, expired, allergen_may, expiry_soon, expiry_unknown, expiry_elsewhere, text_unreadable, allergen_unknown, allergen_uncertain (뒤의 셋은 AI 3 모듈이 더한 것)",
           "items": {
             "type": "string"
           },
@@ -591,6 +646,20 @@
       },
       "title": "Preprocess Ops",
       "type": "array"
+    },
+    "preprocess_info": {
+      "anyOf": [
+        {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "AI 2 run_pipeline 의 preprocess 원본 (steps, rotation, orientation_checked, rotation_scores)",
+      "title": "Preprocess Info"
     },
     "regions": {
       "items": {

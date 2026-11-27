@@ -2,7 +2,8 @@
 
 실행 (저장소 루트에서):
     uvicorn app.main:app --host 0.0.0.0 --port 8000
-엔진 바꾸기: PACK_OCR=easyocr, PACK_TTS=melo,edge,gtts 같은 환경 변수 (packreader/config.py)
+    bash scripts/run_server.sh      # 팀 모듈 전체(PACK_PREPROCESS=ai2, PACK_OCR=ai1)로 시연 서버
+엔진 바꾸기: PACK_OCR=ai1, PACK_PREPROCESS=ai2, PACK_TTS=melo,edge,gtts 같은 환경 변수 (packreader/config.py)
 
 API
   GET  /api/health        엔진 상태, 알레르기 목록
@@ -29,6 +30,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from packreader import modules
 from packreader.config import KST, Config
 from packreader.extract.allergens import ALLERGENS
 from packreader.pipeline import Pipeline
@@ -109,9 +111,12 @@ def create_app(pipeline: Pipeline | None = None, cfg: Config | None = None) -> F
         return {
             "status": "ok",
             "schema_version": SCHEMA_VERSION,
+            "preprocess": getattr(pipe.preprocessor, "name", "?"),
             "ocr": getattr(pipe.ocr, "name", "?"),
             "detector": getattr(pipe.detector, "name", "?"),
+            "extract": "ai3",
             "tts": {"configured": pipe.tts.configured(), "available": pipe.tts.available(), "errors": pipe.tts.last_errors},
+            "modules": modules.status(check_import=False),
             "allergens": list(ALLERGENS),
         }
 

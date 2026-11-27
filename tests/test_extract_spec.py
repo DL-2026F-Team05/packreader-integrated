@@ -1,7 +1,8 @@
 """정보 추출 명세 (이서영 담당 모듈).
 
-통과하는 테스트 = 지금 기준선이 처리하는 것.
-xfail 테스트 = 앞으로 처리해야 하는 것. 구현하면 XPASS 로 바뀌니 그때 xfail 표시를 지운다.
+통합 레포에서는 packreader.extract 가 이서영 extraction 모듈(modules/package-info-extraction)을 부른다.
+기준선 때 xfail 이던 6개(두 자리 연도, OCR 오타, 구분자 없는 날짜, 상대 표기, 원재료 속 성분, 다른 혼입 표현)는
+AI 3 모듈이 통과해서 xfail 표시를 지웠다.
 """
 
 import datetime as dt
@@ -65,22 +66,18 @@ def test_invalid_date_ignored():
     assert run("소비기한 2026.13.45까지").expiry.date is None
 
 
-@pytest.mark.xfail(reason="이서영: 두 자리 연도 처리", strict=False)
 def test_two_digit_year():
     assert run("소비기한 26.11.20까지").expiry.date == dt.date(2026, 11, 20)
 
 
-@pytest.mark.xfail(reason="이서영: OCR 오타 보정 (O→0, l→1)", strict=False)
 def test_ocr_typos():
     assert run("소비기한 2O26.1l.2O까지").expiry.date == dt.date(2026, 11, 20)
 
 
-@pytest.mark.xfail(reason="이서영: 구분자 없는 표기", strict=False)
 def test_compact_date():
     assert run("EXP 20261120").expiry.date == dt.date(2026, 11, 20)
 
 
-@pytest.mark.xfail(reason="이서영: '제조일로부터 n개월' 상대 표기", strict=False)
 def test_relative_expiry():
     e = run("제조일자: 2026.05.20", "소비기한: 제조일로부터 12개월").expiry
     assert e.date == dt.date(2027, 5, 19)
@@ -149,13 +146,11 @@ def test_canonical_tolerates_one_wrong_last_char():
     assert canonical("밀폐") is None
 
 
-@pytest.mark.xfail(reason="이서영: 원재료 괄호 속 성분 찾기", strict=False)
 def test_allergens_from_ingredients():
     a = run("원재료명: 밀가루(밀:미국산), 설탕, 탈지분유(우유), 대두유").allergens
     assert set(a.contains) == {"밀", "우유", "대두"}
 
 
-@pytest.mark.xfail(reason="이서영: 표준 문구가 아닌 혼입 표현", strict=False)
 def test_other_may_contain_phrases():
     a = run("땅콩, 호두가 혼입될 수 있습니다.").allergens
     assert a.may_contain == ["땅콩", "호두"]

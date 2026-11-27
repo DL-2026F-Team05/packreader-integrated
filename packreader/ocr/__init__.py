@@ -2,6 +2,7 @@
 
 지금 들어 있는 것
 - DummyOCR: 합성 샘플의 정답을 돌려주는 가짜 엔진 (기본값)
+- AI1OCREngine: 이도현 OCR 모듈 (modules/food-package-ocr, PaddleOCR PP-OCRv5 기준 설정). PACK_OCR=ai1
 - EasyOCREngine, PaddleOCREngine: 기성 OCR 기준선 래퍼
 - NullDetector, YoloRegionDetector: 영역 검출 (YOLO 는 가중치 학습 후 사용)
 
@@ -36,6 +37,10 @@ def get_ocr_engine(cfg: Config) -> OCREngine:
     name = cfg.ocr_engine
     if name == "dummy":
         return DummyOCR(cfg.samples_dir)
+    if name == "ai1":
+        from .ai1_engine import AI1OCREngine
+
+        return AI1OCREngine(device=cfg.ocr_device)
     if name == "easyocr":
         from .easyocr_engine import EasyOCREngine
 
@@ -44,7 +49,7 @@ def get_ocr_engine(cfg: Config) -> OCREngine:
         from .paddle_engine import PaddleOCREngine
 
         return PaddleOCREngine()
-    raise ValueError(f"알 수 없는 OCR 엔진: {name!r} (dummy, easyocr, paddle 중 하나)")
+    raise ValueError(f"알 수 없는 OCR 엔진: {name!r} (dummy, ai1, easyocr, paddle 중 하나)")
 
 
 def get_detector(cfg: Config) -> RegionDetector:

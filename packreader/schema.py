@@ -39,13 +39,19 @@ RISK_LABEL = {"danger": "위험", "caution": "주의", "ok": "특이사항 없�
 
 
 class Quality(BaseModel):
-    """사진 품질. 담당: 배창현 (preprocess.quality)"""
+    """사진 품질. 담당: 배창현 (preprocess.quality 기준선, preprocess.ai2 = 배창현 전처리 모듈)"""
 
     sharpness: float | None = Field(None, description="라플라시안 분산. 클수록 선명")
     brightness: float | None = Field(None, description="평균 밝기 0~255")
     glare_ratio: float | None = Field(None, description="하얗게 날아간 픽셀 비율 0~1")
     issues: list[QualityIssue] = Field(default_factory=list)
     retake: bool = Field(False, description="다시 찍기를 권할지")
+    # 아래는 AI 2 전처리 모듈(PACK_PREPROCESS=ai2)을 쓸 때 채운다
+    retake_reason: str | None = Field(None, description="다시 찍기 이유: too_dark, blurry, too_far, low_confidence")
+    advice: str | None = Field(None, description="AI 2 가 정한 재촬영 안내 원문 (안내 문장은 speech.compose 가 해요체로 만든다)")
+    raw_issues: list[str] = Field(default_factory=list, description="AI 2 진단 원본: dark, too_dark, blurry, noisy, too_far, skewed")
+    metrics: dict[str, float] = Field(default_factory=dict, description="AI 2 측정값 원본 (밝기 0~1, 선명도 지수, 노이즈, 글자 높이 등)")
+    ocr_confidence: float | None = Field(None, description="OCR 확신도 (글자 줄 신뢰도 평균). AI 2 가 방향 확인·재촬영 판단에 쓴다")
 
 
 class Region(BaseModel):
@@ -107,7 +113,10 @@ class Risk(BaseModel):
     level: RiskLevel = "unknown"
     reasons: list[str] = Field(
         default_factory=list,
-        description="allergen_contains, expired, allergen_may, expiry_soon, expiry_unknown, expiry_elsewhere",
+        description=(
+            "allergen_contains, expired, allergen_may, expiry_soon, expiry_unknown, expiry_elsewhere, "
+            "text_unreadable, allergen_unknown, allergen_uncertain (뒤의 셋은 AI 3 모듈이 더한 것)"
+        ),
     )
 
 
@@ -157,6 +166,9 @@ class AnalysisResult(BaseModel):
     image: ImageInfo | None = None
     quality: Quality = Field(default_factory=Quality)
     preprocess_ops: list[str] = Field(default_factory=list)
+    preprocess_info: dict | None = Field(
+        None, description="AI 2 run_pipeline 의 preprocess 원본 (steps, rotation, orientation_checked, rotation_scores)"
+    )
     regions: list[Region] = Field(default_factory=list)
     boxes: list[TextBox] = Field(default_factory=list)
     fields: Fields = Field(default_factory=Fields)

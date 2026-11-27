@@ -1,6 +1,7 @@
 """설정. 기본값은 코드에, 바꿀 때는 환경 변수(PACK_*)로 바꾼다.
 
 예) 코랩에서 EasyOCR 로 돌리기:  os.environ["PACK_OCR"] = "easyocr"
+예) 팀 모듈 전체로 돌리기(시연):  PACK_PREPROCESS=ai2  PACK_OCR=ai1   (scripts/run_server.sh 가 이렇게 띄운다)
 """
 
 from __future__ import annotations
@@ -31,7 +32,9 @@ def _bool(value: str) -> bool:
 @dataclass
 class Config:
     # 단계별 엔진
-    ocr_engine: str = "dummy"  # dummy | easyocr | paddle
+    preprocess_engine: str = "basic"  # basic(기준선) | ai2(배창현 전처리 모듈: 진단 → 보정 → OCR → 방향 확인)
+    ocr_engine: str = "dummy"  # dummy | ai1(이도현 OCR 모듈) | easyocr | paddle
+    ocr_device: str | None = None  # ai1 의 PaddleOCR 장치: cpu | gpu:0. 비우면 GPU 가 보이면 gpu:0
     ocr_langs: tuple[str, ...] = ("ko", "en")
     detector: str = "none"  # none | yolo
     detector_weights: str | None = None
@@ -69,8 +72,12 @@ class Config:
     def from_env(cls, **overrides) -> "Config":
         env = os.environ
         kw: dict = {}
+        if env.get("PACK_PREPROCESS"):
+            kw["preprocess_engine"] = env["PACK_PREPROCESS"].strip().lower()
         if env.get("PACK_OCR"):
             kw["ocr_engine"] = env["PACK_OCR"].strip().lower()
+        if env.get("PACK_OCR_DEVICE"):
+            kw["ocr_device"] = env["PACK_OCR_DEVICE"].strip().lower()
         if env.get("PACK_OCR_LANGS"):
             kw["ocr_langs"] = _split(env["PACK_OCR_LANGS"])
         if env.get("PACK_DETECTOR"):

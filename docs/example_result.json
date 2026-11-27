@@ -16,9 +16,15 @@
     "brightness": 226.55,
     "glare_ratio": 0.0007,
     "issues": [],
-    "retake": false
+    "retake": false,
+    "retake_reason": null,
+    "advice": null,
+    "raw_issues": [],
+    "metrics": {},
+    "ocr_confidence": null
   },
   "preprocess_ops": [],
+  "preprocess_info": null,
   "regions": [],
   "boxes": [
     {
@@ -193,8 +199,10 @@
   },
   "audio": null,
   "engines": {
+    "preprocess": "basic",
     "ocr": "dummy",
     "detector": "none",
+    "extract": "ai3",
     "tts": "browser"
   },
   "timing_ms": {

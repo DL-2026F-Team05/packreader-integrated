@@ -1,14 +1,19 @@
 """핵심 정보 추출, 날짜 해석, 알레르겐 매칭, 위험 판단.  담당: 이서영
 
-지금 들어 있는 것은 기준선이다. 할 일은 tests/test_extract_spec.py 의 xfail 항목부터:
-- 두 자리 연도(26.11.20), OCR 오타(O↔0, l↔1), 점 글씨 날짜, '제조일로부터 n개월'
-- 원재료 괄호 속 알레르기 성분(밀가루(밀), 탈지분유(우유))
-- 표준 문구가 아닌 혼입 문구('혼입될 수 있습니다' 등)
-- 항목별 F1, 위험 놓침률, 보류율 측정 (evaluation/run_eval.py)
+구현은 이서영의 package-info-extraction 레포에 있고, 통합 레포에서는 modules/package-info-extraction/extraction 을 그대로 부른다.
+package-info-extraction README '합칠 때'에 적힌 방법 그대로, 이 파일과 allergens.py 두 파일만 연결용으로 바꿨다.
+같은 폴더의 dates.py, fields.py, risk.py 는 AI 3 모듈이 들어오기 전 기준선이라 지금은 쓰지 않는다.
+
+assess_risk(fields, profile) 처럼 사용자 프로필을 같이 넘기면 '알레르기를 등록했는데 표시를 못 찾음(allergen_unknown)',
+'표시가 흐리거나 잘려서 확실하지 않음(allergen_uncertain)'도 판단한다. 파이프라인은 항상 같이 넘긴다.
 """
 
-from .allergens import ALLERGENS, canonical, canonicalize_list, find_allergens
-from .fields import extract_fields
-from .risk import assess_risk
+from ..modules import use as _use_module
 
-__all__ = ["ALLERGENS", "canonical", "canonicalize_list", "find_allergens", "extract_fields", "assess_risk"]
+_use_module("ai3")
+
+from extraction import (  # noqa: E402
+    ALLERGENS, assess_risk, canonical, canonicalize_list, extract, extract_fields, find_allergens,
+)
+
+__all__ = ["ALLERGENS", "canonical", "canonicalize_list", "find_allergens", "extract_fields", "assess_risk", "extract"]
