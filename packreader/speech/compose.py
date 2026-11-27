@@ -1,12 +1,12 @@
 """안내 문장 만들기.  담당: 박세준
 
 바로 읽는 문장(summary) 순서
-  1. 사진을 다시 찍어야 할 때는 그 안내만
+  1. 사진을 다시 찍어야 할 때는 그 안내만 (AI 2 전처리 모듈을 쓰면 AI 2 가 정한 이유대로)
   2. 내 알레르기 성분 함유 (위험)
   3. 소비기한 지남 (위험)
   4. 내 알레르기 성분 혼입 가능 (주의)
   5. 소비기한 (30일 이하일 때만 남은 날, 다른 면 표기, 못 읽음)
-  6. 등록한 알레르기 성분을 못 찾았다는 안내 (등록했을 때만)
+  6. 등록한 알레르기 성분을 못 찾았다는 안내 (등록했을 때만. 표시가 흐리거나 잘렸으면 확실하지 않다고 말한다)
   7. 제품명 (신뢰도가 낮으면 '~로 보여요')
   8. 알레르기 표시 전체 (알레르기를 등록하지 않았을 때만)
 요약은 짧게 둔다. S001 기준 edge-tts 18초 → 13.3초로 줄였다 (docs/ocr_findings.md).
@@ -30,6 +30,15 @@ _RETAKE_SINGLE = {
     "glare": "빛이 반사돼서 글자가 잘 안 보여요. 각도를 조금 바꿔서 다시 찍어 주세요.",
 }
 _RETAKE_TIP = {"dark": "밝은 곳에서", "glare": "빛이 비치지 않게 각도를 바꿔서", "blur": "휴대폰을 멈춘 채로"}
+# AI 2(배창현) 전처리 모듈이 정한 재촬영 이유별 안내. 내용은 AI 2 preprocess.ADVICE 를 따르고 말투만 해요체로 맞췄다.
+# (흐림은 대비가 낮은 포장에서도 나와서 '흔들렸다'고 단정하지 않는다는 AI 2 3주차 결과를 따른다)
+# AI 2 가 문구나 이유를 바꾸면 여기도 같이 고친다. 표에 없는 이유면 AI 2 원문(quality.advice)을 그대로 읽는다.
+RETAKE_BY_REASON = {
+    "too_dark": "사진이 너무 어두워요. 밝은 곳에서 다시 찍어 주세요.",
+    "blurry": "글자가 또렷하게 찍히지 않았어요. 휴대폰을 잠시 멈추고, 글자가 있는 면을 밝은 곳에서 정면으로 찍어 주세요.",
+    "too_far": "글자가 너무 작게 찍혔어요. 제품에 조금 더 가까이 대고 찍어 주세요.",
+    "low_confidence": "글자가 잘 읽히지 않아요. 빛 반사가 없는 밝은 곳에서 제품을 펴서 다시 찍어 주세요.",
+}
 
 
 SAY_DAYS_MAX = 30  # 남은 날이 이보다 많으면 날짜만 말한다 ('126일 남았어요'는 듣기에 군더더기)
@@ -48,7 +57,12 @@ def date_words(d: dt.date, today: dt.date) -> str:
     return f"{d.year}년 {md}"
 
 
-def retake_sentence(issues: list[str]) -> str:
+def retake_sentence(issues: list[str], reason: str | None = None, advice: str | None = None) -> str:
+    """reason·advice 는 AI 2 전처리 모듈이 정한 재촬영 이유와 원문 (없으면 issues 로 문장을 만든다)."""
+    if reason in RETAKE_BY_REASON:
+        return RETAKE_BY_REASON[reason]
+    if advice:
+        return advice
     probs = [i for i in ("dark", "glare", "blur") if i in issues]
     if not probs:
         return "글자가 잘 보이게 다시 찍어 주세요."
@@ -145,7 +159,9 @@ def compose(
     name_ok = bool(name.value) and name.conf >= cfg.product_min_conf
     name_sure = name_ok and name.conf >= cfg.product_sure_conf
     # '~로 보여요' 수준의 제품명만 건졌으면 쓸 만한 정보를 찾은 걸로 치지 않는다 (흐린 사진은 다시 찍기가 먼저)
-    found_any = exp.status != "unknown" or bool(alg.contains or alg.may_contain) or name_sure
+    # 다시 찍기를 권하는 사진이면 확실해 보이는 제품명도 치지 않는다. PaddleOCR 은 흐린 사진에서 틀린 제품명도
+    # 신뢰도를 0.8 넘게 주는 일이 있었다 (S004 '바식 고소집' 0.81). 이때는 소비기한·알레르기를 찾았을 때만 정보를 읽는다
+    found_any = exp.status != "unknown" or bool(alg.contains or alg.may_contain) or (name_sure and not quality.retake)
 
     items: list[SpeechItem] = []
 
@@ -159,7 +175,7 @@ def compose(
 
     if not found_any:
         if quality.retake:
-            add("retake", retake_sentence(quality.issues))
+            add("retake", retake_sentence(quality.issues, quality.retake_reason, quality.advice))
         elif n_boxes == 0:
             add("no_text", "글자를 읽지 못했어요. 글자가 화면에 가득 차게 가까이에서 다시 찍어 주세요.")
         else:
@@ -187,7 +203,11 @@ def compose(
     if exp.status != "expired":
         add("expiry", expiry_sentence(exp, today))
     if has_profile and not alg.user_hits and not alg.user_may_hits:
-        if alg.contains or alg.may_contain:
+        if (risk is not None and "allergen_uncertain" in risk.reasons) or (quality.retake and (alg.contains or alg.may_contain)):
+            # AI 3: 표시가 흐리거나 사진 밖으로 잘려서 '내 성분이 없다'고 단정할 수 없음.
+            # AI 2 가 다시 찍기를 권한 사진도 같다 (실제 사진 p01_c1_1: 너무 어두운 사진에서 혼입 줄만 읽고 우유 함유를 놓침)
+            add("allergen_none", "알레르기 표시가 잘 안 보여서 등록한 성분이 없는지 확실하지 않아요.")
+        elif alg.contains or alg.may_contain:
             add("allergen_none", "등록한 알레르기 성분은 찾지 못했어요.")
         else:
             add("allergen_none", "알레르기 표시를 찾지 못했어요.")
