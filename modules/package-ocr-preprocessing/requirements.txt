@@ -1,0 +1,15 @@
+# 공통
+numpy
+pandas
+matplotlib
+
+# 이미지 처리 (AI 2)
+opencv-python
+
+# OCR (AI 1)
+paddlepaddle   # PaddleOCR을 돌리는 엔진 (GPU를 쓰면 paddlepaddle-gpu)
+paddleocr
+easyocr
+
+# 평가 지표 (CER, WER)
+jiwer
