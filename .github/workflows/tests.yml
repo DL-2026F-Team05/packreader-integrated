@@ -15,4 +15,9 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt -r requirements-dev.txt
-      - run: python -m pytest -q
+      - name: 통합 레포 테스트 (팀 엔진 테스트는 PaddleOCR 이 없어서 건너뜀)
+        run: python -m pytest -q
+      - name: 이서영 정보 추출 모듈 자체 테스트 (통합 상태)
+        run: python -m pytest -q modules/package-info-extraction/tests
+      - name: 팀원 모듈 불러오기 확인
+        run: python -m packreader.modules

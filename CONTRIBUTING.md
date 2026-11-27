@@ -1,12 +1,18 @@
 # 같이 작업하는 규칙
 
+## 통합 레포에서
+- `modules/` 아래(팀원 레포를 받아 둔 것)는 여기서 고치지 않는다. 각자 원래 레포에서 고치고, 박세준이 `bash scripts/sync_modules.sh` 로 다시 받는다.
+  여기서 고치면 다음에 받을 때 충돌이 나고, 원래 레포와 내용이 달라진다.
+- 팀원 모듈을 packreader 에 붙이는 코드는 `packreader/modules.py`, `preprocess/ai2.py`, `ocr/ai1_engine.py`, `extract/__init__.py` 에 있다.
+- 팀원 쪽 함수 이름·입출력을 바꾸면 [docs/integration.md](docs/integration.md) 의 '같이 고칠 곳' 표를 보고 박세준에게 알린다.
+
 ## 브랜치
 - `main`에는 직접 올리지 않는다. 자기 브랜치에서 작업하고 PR을 올린다.
 - 브랜치 이름: `역할/내용` 예) `ocr/easyocr-baseline`, `extract/two-digit-year`, `preprocess/glare`
 - PR은 박세준이 한 바퀴(사진 → 음성) 돌려 보고 머지한다.
 
 ## PR 올리기 전에
-1. `python -m pytest -q`가 통과하는지 확인 (코랩: `!python -m pytest -q`)
+1. `python -m pytest -q`가 통과하는지 확인 (코랩: `!python -m pytest -q`). 이서영 모듈을 받아 왔으면 `python -m pytest -q modules/package-info-extraction/tests` 도
 2. 결과 형식(`packreader/schema.py`)을 바꿨다면 `python -m tools.export_schema`를 실행하고, `docs/interface.md`도 고친다
 3. 내 모듈의 xfail 테스트를 통과시켰다면 xfail 표시를 지운다
 

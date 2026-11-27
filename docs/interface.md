@@ -9,6 +9,7 @@
 | 읽기 | 공통 | `io.load_image(source, max_side)` | 바이트·경로·배열 | `LoadedImage` (RGB 배열, EXIF 회전 보정) |
 | 품질 | 배창현 | `preprocess.assess_quality(rgb, cfg)` | RGB | `Quality` |
 | 보정 | 배창현 | `preprocess.enhance(rgb, quality, cfg)` | RGB | (RGB, 적용한 보정 이름들). **크기는 바꾸지 않는다** |
+| 품질·보정·OCR (팀 모듈) | 배창현 | `preprocess.ai2.AI2Preprocessor.run(rgb, ocr_engine, ctx)` | RGB | `AI2Run` (Quality, 박스 두 벌, 보정 이름). AI 2 `run_pipeline` 을 부른다. 크기를 바꿔도 결과 박스는 불러온 사진 좌표로 되돌린다 |
 | 영역 검출 | 이도현 | `RegionDetector.detect(rgb)` | RGB | `list[Region]` |
 | OCR | 이도현 | `OCREngine.read(rgb, ctx)` | RGB | `list[TextBox]` (좌표는 입력 이미지 픽셀) |
 | 추출 | 이서영 | `extract.extract_fields(boxes, profile, today, cfg)` | 글자 박스 | `Fields` |
@@ -29,6 +30,18 @@ class MyOCR:
 ```
 
 `packreader/ocr/__init__.py`의 `get_ocr_engine`에 이름을 추가하면 `PACK_OCR=my_ocr`로 쓸 수 있다.
+이도현 OCR 모듈은 이 모양으로 감싼 `ocr/ai1_engine.py` 가 있어서 `PACK_OCR=ai1` 로 쓴다.
+AI 2 전처리와 같이 쓸 때 확신도 기준을 고르는 이름은 `ai2_engine` 속성으로 준다 (PaddleOCR 계열은 `"paddle"`).
+
+## 팀 모듈 연결
+
+통합 레포에서는 팀원 레포를 `modules/` 에 그대로 두고 packreader 가 어댑터로 부른다. 자세한 건 [integration.md](integration.md).
+
+| 팀원 모듈 | 팀원 쪽 약속 | packreader 쪽 |
+|---|---|---|
+| 배창현 `preprocessing` | `assess_quality(BGR) → dict`, `pipeline.run_pipeline(BGR, ocr) → dict` | `preprocess/ai2.py` |
+| 이도현 `ocr_engine` | `OCREngine().run(image) → {"lines": [{"text", "box", "poly", "confidence"}]}` | `ocr/ai1_engine.py` |
+| 이서영 `extraction` | `extract_fields(boxes, profile, today, cfg) → Fields`, `assess_risk(fields, profile) → Risk` | `extract/__init__.py` |
 
 ## 주요 필드
 
@@ -36,6 +49,9 @@ class MyOCR:
 |---|---|
 | `quality.issues` | `blur`, `dark`, `glare`, `small` 중 해당하는 것 |
 | `quality.retake` | 다시 찍기를 권할지 |
+| `quality.retake_reason`, `advice` | (AI 2) 다시 찍기 이유 `too_dark`, `blurry`, `too_far`, `low_confidence` 와 AI 2 안내 원문 |
+| `quality.raw_issues`, `metrics`, `ocr_confidence` | (AI 2) 진단 원본, 측정값, OCR 확신도 |
+| `preprocess_ops`, `preprocess_info` | 적용한 보정 이름(`upscale`, `rotate180`, `join_dots13` 등), AI 2 `run_pipeline` 의 preprocess 원본 |
 | `regions[].name` | `product_name`, `expiry`, `allergen`, `ingredients`, `nutrition`, `caution`, `other` (검출기 학습 클래스 이름과 같게) |
 | `boxes[]` | OCR 한 줄: `text`, `conf`(0~1), `poly`(네 꼭짓점), `region` |
 | `fields.expiry.kind` | `use_by`(소비기한), `sell_by`(유통기한), `best_before`(품질유지기한), `unknown` |
@@ -43,10 +59,10 @@ class MyOCR:
 | `fields.allergens.contains` / `may_contain` | 함유 / 같은 제조시설 등 혼입 가능. 이름은 표준 19종(`extract.allergens.ALLERGENS`) |
 | `fields.allergens.user_hits` / `user_may_hits` | 사용자가 등록한 성분과 겹친 것 |
 | `risk.level` | `danger`, `caution`, `ok`, `unknown` |
-| `risk.reasons` | `allergen_contains`, `expired`, `allergen_may`, `expiry_soon`, `expiry_unknown`, `expiry_elsewhere` |
+| `risk.reasons` | `allergen_contains`, `expired`, `allergen_may`, `expiry_soon`, `expiry_unknown`, `expiry_elsewhere`, 그리고 AI 3 모듈이 더한 `text_unreadable`, `allergen_unknown`, `allergen_uncertain` |
 | `speech.summary` / `detail` | 바로 읽는 문장 / '더 듣기' 문장 |
 | `speech.items[].key` | `retake`, `no_text`, `no_info`, `allergen_user`, `expiry`, `allergen_may`, `allergen_none`, `product`, `allergen_info` |
-| `engines` | 단계별로 실제 쓴 엔진 (`tts`가 `browser`면 서버 음성 없이 브라우저가 읽음) |
+| `engines` | 단계별로 실제 쓴 엔진: `preprocess`(basic·ai2), `ocr`(dummy·ai1·easyocr·paddle), `detector`, `extract`(ai3), `tts`(`browser`면 서버 음성 없이 브라우저가 읽음) |
 | `timing_ms` | 단계별 처리 시간 |
 | `errors` | 실패한 단계와 이유. 실패해도 다음 단계는 계속한다 |
 
